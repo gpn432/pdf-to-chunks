@@ -1,94 +1,397 @@
 
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document Chunk Uploader</title>
+
+    <title>Document Chunking Pipeline</title>
 
     <style>
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
             font-family: Arial, sans-serif;
-            background-color: #f4f4f4;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
+            background: #f4f6f9;
             margin: 0;
+            padding: 40px 20px;
+            color: #222;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: auto;
         }
 
         .upload-box {
             background: white;
-            border: 1px solid #ddd;
-            border-radius: 8px;
-            padding: 32px;
-            width: 320px;
+            padding: 35px;
+            border-radius: 10px;
             text-align: center;
+            border: 1px solid #ddd;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 30px;
         }
 
         h2 {
-            font-size: 20px;
-            color: #222;
-        }
-
-        input[type="file"] {
-            display: none;
+            margin-bottom: 15px;
         }
 
         .upload-button {
             display: inline-block;
             background: #2563eb;
             color: white;
-            padding: 10px 18px;
-            border-radius: 5px;
+            padding: 12px 25px;
+            border-radius: 6px;
             cursor: pointer;
-            font-size: 14px;
-            margin-top: 12px;
+            margin-top: 15px;
         }
 
         .upload-button:hover {
             background: #1d4ed8;
         }
 
+        #document-upload {
+            display: none;
+        }
+
         #file-name {
-            margin-top: 14px;
-            color: #555;
-            font-size: 13px;
+            color: #666;
+            margin-top: 15px;
+        }
+
+        .submit-button {
+            display: block;
+            margin: 20px auto 0;
+            padding: 12px 35px;
+            background: #16a34a;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        .submit-button:hover {
+            background: #15803d;
+        }
+
+        .submit-button:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .results-box {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+            border: 1px solid #ddd;
+        }
+
+        .original-text {
+            background: #f8fafc;
+            padding: 20px;
+            border-radius: 6px;
+            border: 1px solid #ddd;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 450px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .chunk {
+            background: #f8fafc;
+            border: 1px solid #ddd;
+            border-left: 5px solid #2563eb;
+            border-radius: 6px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .chunk-content {
+            line-height: 1.6;
+            white-space: pre-wrap;
             overflow-wrap: anywhere;
         }
+
+        .embedding {
+            background: #111827;
+            color: #a7f3d0;
+            padding: 15px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 200px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin: 20px 0;
+        }
+
+        .stat-card {
+            flex: 1;
+            min-width: 150px;
+            background: #eff6ff;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .stat-card h3 {
+            color: #2563eb;
+            font-size: 25px;
+            margin: 5px;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .success {
+            background: #dcfce7;
+            color: #166534;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
     </style>
+
 </head>
+
 
 <body>
 
+<div class="container">
+
+    <h1>Document Processing Pipeline</h1>
+
+
+    <!-- DOCUMENT UPLOAD SECTION -->
+
     <div class="upload-box">
 
-        <h2>Upload your file and convert to chunks</h2>
+    <h2>Upload your file and convert to chunks</h2>
+
+    <form action="/upload" method="POST"
+          enctype="multipart/form-data">
 
         <label class="upload-button" for="document-upload">
-            Upload document
+            Upload Document
         </label>
 
         <input
             type="file"
             id="document-upload"
-            accept=".pdf,.doc,.docx,.txt,.rtf,.odt,.ppt,.pptx,.xls,.xlsx,.csv"
+            name="file"
+            accept=".pdf"
+            required
         >
 
         <p id="file-name">No file selected</p>
 
-    </div>
+        <button
+            type="submit"
+            class="submit-button"
+            id="submit-button"
+            disabled
+        >
+            Submit and Process
+        </button>
 
-    <script>
-        const fileInput = document.getElementById("document-upload");
-        const fileName = document.getElementById("file-name");
+    </form>
 
-        fileInput.addEventListener("change", () => {
-            fileName.textContent = fileInput.files.length
-                ? "Selected: " + fileInput.files[0].name
-                : "No file selected";
-        });
-    </script>
+</div>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function() {
+
+    const fileInput = document.getElementById("document-upload");
+    const fileName = document.getElementById("file-name");
+    const submitButton = document.getElementById("submit-button");
+
+    fileInput.addEventListener("change", function() {
+
+        console.log("File selection detected");
+
+        if (fileInput.files && fileInput.files.length > 0) {
+
+            fileName.textContent =
+                "Selected: " + fileInput.files[0].name;
+
+            submitButton.disabled = false;
+
+        } else {
+
+            fileName.textContent = "No file selected";
+
+            submitButton.disabled = true;
+
+        }
+
+    });
+
+});
+
+</script>
+
+
+    <!-- ERROR MESSAGE -->
+
+    {% if error %}
+
+        <div class="error">
+            {{ error }}
+        </div>
+
+    {% endif %}
+
+
+    <!-- PROCESSING RESULTS -->
+
+    {% if original_text is defined and original_text is not none %}
+
+        <div class="success">
+            Document successfully processed!
+        </div>
+
+
+        <!-- STATISTICS -->
+
+        <div class="stats">
+
+            <div class="stat-card">
+
+                <p>Total Chunks</p>
+
+                <h3>{{ results|length }}</h3>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <p>Embedding Dimensions</p>
+
+                <h3>
+                    {% if results %}
+                        {{ results[0].embedding|length }}
+                    {% else %}
+                        0
+                    {% endif %}
+                </h3>
+
+            </div>
+
+
+            <div class="stat-card">
+
+                <p>Extracted Characters</p>
+
+                <h3>{{ original_text|length }}</h3>
+
+            </div>
+
+        </div>
+
+
+        <!-- ORIGINAL DOCUMENT TEXT -->
+
+        <div class="results-box">
+
+            <h2>1. Original Extracted Content</h2>
+
+            <p>
+                Text extracted from the uploaded document:
+            </p>
+
+            <div class="original-text">
+                {{ original_text }}
+            </div>
+
+        </div>
+
+
+        <!-- CHUNKS AND EMBEDDINGS -->
+
+        <div class="results-box">
+
+            <h2>2. Generated Chunks and Embeddings</h2>
+
+            {% if results %}
+
+                {% for item in results %}
+
+                    <div class="chunk">
+
+                        <h3>
+                            Chunk {{ item.chunk_id }}
+                        </h3>
+
+
+                        <h4>Chunk Content</h4>
+
+                        <div class="chunk-content">
+                            {{ item.content }}
+                        </div>
+
+
+                        <h4>Embedding Vector</h4>
+
+                        <div class="embedding">
+                            {{ item.embedding }}
+                        </div>
+
+
+                        <p>
+                            <strong>Vector Dimensions:</strong>
+                            {{ item.embedding|length }}
+                        </p>
+
+                    </div>
+
+                {% endfor %}
+
+            {% else %}
+
+                <p>No chunks were generated from this document.</p>
+
+            {% endif %}
+
+        </div>
+
+    {% endif %}
+
+</div>
+
+
+<!-- JAVASCRIPT NOT REQUIRED FOR FORM SUBMISSION -->
+
+<script>
+    // Intentionally no JavaScript.
+</script>
 
 </body>
+
 </html>
